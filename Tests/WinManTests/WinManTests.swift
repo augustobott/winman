@@ -332,12 +332,16 @@ final class WinManTests: XCTestCase {
     
     func testGlobalPreferences() {
         let prefs = PreferencesManager.shared
+        let loginBefore = prefs.launchAtLogin
+
         prefs.menuBarIconStyle = .color
         XCTAssertEqual(prefs.menuBarIconStyle, .color)
-        
+
         prefs.resetGlobalDefaults()
         XCTAssertEqual(prefs.menuBarIconStyle, .monochrome)
-        XCTAssertFalse(prefs.launchAtLogin)
+        // Resetting global defaults must not touch the system login item
+        // (SMAppService); this guards the suite against mutating real state.
+        XCTAssertEqual(prefs.launchAtLogin, loginBefore)
     }
     
     func testPreferencesTabAndRouterSelection() {
@@ -416,10 +420,11 @@ final class WinManTests: XCTestCase {
         prefs.resetBrowserRouterDefaults()
         XCTAssertTrue(prefs.browserRouterCheckDefaultOnLaunch)
         
-        // Verify requestSetDefaultBrowser and isSystemDefaultBrowser do not crash
-        BrowserRouterManager.shared.requestSetDefaultBrowser()
-        let isDefault = BrowserRouterManager.shared.isSystemDefaultBrowser
-        XCTAssertTrue(isDefault || !isDefault)
+        // isSystemDefaultBrowser is a read-only LaunchServices query — safe to call.
+        // requestSetDefaultBrowser() is intentionally NOT invoked here: it mutates
+        // the real default-handler database via LSSetDefaultHandlerForURLScheme,
+        // which would hijack the developer's default web browser during tests.
+        let _ = BrowserRouterManager.shared.isSystemDefaultBrowser
     }
     
     func testActualBrowserFiltering() {

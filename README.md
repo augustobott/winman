@@ -154,6 +154,11 @@ Window managers on macOS require Accessibility permissions to resize windows, sw
 
 ## Changelog
 
+### v2.1.0
+- **Safer Global Reset & Hermetic Tests**:
+  - "Reset Global Defaults" now resets in-app settings only; it no longer silently disables "Start at login." Auto-launch is controlled exclusively through its toggle.
+  - Unit tests no longer mutate real system state — removed calls that could hijack the default web browser (LaunchServices) or unregister the login item (SMAppService) when running `swift test`.
+
 ### v2.0.4
 - **Alt-Tab Window Switcher & Workspace Stability**:
   - Ensured reliable window activation on macOS 14+ across spaces by pairing `NSApp.yieldActivation(to:)` with `.activateIgnoringOtherApps` and unminimizing minimized windows when selected.

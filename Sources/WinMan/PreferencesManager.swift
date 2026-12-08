@@ -453,7 +453,10 @@ public final class PreferencesManager: ObservableObject {
     }
     
     public func resetGlobalDefaults() {
+        // Reset in-app global settings only. Deliberately does NOT touch the
+        // system login item (SMAppService): resetting preferences should not
+        // silently change system-level state. Auto-launch is controlled
+        // explicitly via its own toggle in the Global tab.
         self.menuBarIconStyle = .monochrome
-        self.setLaunchAtLogin(false)
     }
 }
