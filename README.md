@@ -154,6 +154,13 @@ Window managers on macOS require Accessibility permissions to resize windows, sw
 
 ## Changelog
 
+### v2.1.1
+- **Consistent Defaults Across Install, Reset, and UI**:
+  - "Reset Defaults" for Move & Resize now restores the documented default modifier (`⌥ + ⌘`); it previously reset to `⌘ + ⌃`, which did not match a fresh install.
+  - The Preferences preset picker now marks the correct combination (`⌥ + ⌘`) as the default.
+  - Alt-Tab live thumbnails, live search, and 1–9 quick-jump now default to **off** on a fresh install (previously on), and "Reset Defaults" now matches. A new install no longer prompts for Screen Recording permission until thumbnails are enabled.
+  - A one-time migration preserves the previous "on" state when upgrading from v2.1.0 or earlier with existing preferences; a deliberate "off" is always respected.
+
 ### v2.1.0
 - **Safer Global Reset & Hermetic Tests**:
   - "Reset Global Defaults" now resets in-app settings only; it no longer silently disables "Start at login." Auto-launch is controlled exclusively through its toggle.
