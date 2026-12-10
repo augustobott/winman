@@ -197,7 +197,7 @@ public struct PreferencesView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                         
-                        Button("⌥ + ⌘") {
+                        Button("⌥ + ⌘ (Default)") {
                             prefs.setPreset(cmd: true, ctrl: false, opt: true, shift: false)
                         }
                         .buttonStyle(.bordered)
@@ -209,7 +209,7 @@ public struct PreferencesView: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         
-                        Button("⌘ + ⌃ (Default)") {
+                        Button("⌘ + ⌃") {
                             prefs.setPreset(cmd: true, ctrl: true, opt: false, shift: false)
                         }
                         .buttonStyle(.bordered)

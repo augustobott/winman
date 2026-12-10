@@ -52,6 +52,7 @@ public final class PreferencesManager: ObservableObject {
     private let keyAltTabEnableQuickNumbers = "altTabEnableQuickNumbers"
     private let keyAltTabScope = "altTabScope"
     private let keyAltTabThumbnailSize = "altTabThumbnailSize"
+    private let keyAltTabDefaultsMigrationDone = "altTabDefaultsMigrationDone"
     
     // Browser Router Keys
     private let keyBrowserRouterEnabled = "browserRouterEnabled"
@@ -223,9 +224,9 @@ public final class PreferencesManager: ObservableObject {
             keyResizeWithRightClick: true,
             keyMenuBarIconStyle: MenuBarIconStyle.monochrome.rawValue,
             keyAltTabEnabled: true,
-            keyAltTabShowThumbnails: true,
-            keyAltTabEnableSearch: true,
-            keyAltTabEnableQuickNumbers: true,
+            keyAltTabShowThumbnails: false,
+            keyAltTabEnableSearch: false,
+            keyAltTabEnableQuickNumbers: false,
             keyAltTabScope: AltTabScope.currentScreen.rawValue,
             keyAltTabThumbnailSize: AltTabThumbnailSize.medium.rawValue,
             keyBrowserRouterEnabled: true,
@@ -236,12 +237,34 @@ public final class PreferencesManager: ObservableObject {
             keyBrowserRouterCheckDefaultOnLaunch: true
         ])
         
+        // v2.1.1 one-time migration: Alt-Tab thumbnails / live search / quick-jump now
+        // default to OFF on a fresh install. Upgraders from <= v2.1.0 had these
+        // effectively ON (the old registered defaults), so preserve that state by
+        // seeding explicit `true` — but only when preferences show prior use and the
+        // key was never explicitly set (a deliberate "off" is respected). A brand-new
+        // install and an upgrader who never changed anything are indistinguishable
+        // (both have an empty persisted domain); that group gets the new OFF default.
+        if !defaults.bool(forKey: keyAltTabDefaultsMigrationDone) {
+            // persistentDomain(forName:) returns ONLY explicitly-persisted values for the
+            // app's domain (nil when nothing was ever written) — registered defaults and
+            // NSGlobalDomain are excluded, so this is a clean "has this install configured
+            // anything before?" signal. The standard domain name is the bundle identifier.
+            let persisted = defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")
+            if let persisted = persisted, !persisted.isEmpty {
+                let featureKeys = [keyAltTabShowThumbnails, keyAltTabEnableSearch, keyAltTabEnableQuickNumbers]
+                for key in featureKeys where persisted[key] == nil {
+                    defaults.set(true, forKey: key)
+                }
+            }
+            defaults.set(true, forKey: keyAltTabDefaultsMigrationDone)
+        }
+        
         self.easyMoveResizeEnabled = defaults.object(forKey: keyEasyMoveResizeEnabled) as? Bool ?? true
         self.hotkeySnapEnabled = defaults.object(forKey: keyHotkeySnapEnabled) as? Bool ?? true
         
         self.moveCmd = defaults.object(forKey: keyMoveCmd) as? Bool ?? true
-        self.moveCtrl = defaults.object(forKey: keyMoveCtrl) as? Bool ?? true
-        self.moveOpt = defaults.object(forKey: keyMoveOpt) as? Bool ?? false
+        self.moveCtrl = defaults.object(forKey: keyMoveCtrl) as? Bool ?? false
+        self.moveOpt = defaults.object(forKey: keyMoveOpt) as? Bool ?? true
         self.moveShift = defaults.object(forKey: keyMoveShift) as? Bool ?? false
         self.resizeWithRightClick = defaults.object(forKey: keyResizeWithRightClick) as? Bool ?? true
         
@@ -253,8 +276,8 @@ public final class PreferencesManager: ObservableObject {
         self.altTabEnableSearch = defaults.object(forKey: keyAltTabEnableSearch) as? Bool ?? false
         self.altTabEnableQuickNumbers = defaults.object(forKey: keyAltTabEnableQuickNumbers) as? Bool ?? false
         
-        let savedScope = defaults.string(forKey: keyAltTabScope) ?? AltTabScope.allSpaces.rawValue
-        self.altTabScope = AltTabScope(rawValue: savedScope) ?? .allSpaces
+        let savedScope = defaults.string(forKey: keyAltTabScope) ?? AltTabScope.currentScreen.rawValue
+        self.altTabScope = AltTabScope(rawValue: savedScope) ?? .currentScreen
         
         let savedSize = defaults.string(forKey: keyAltTabThumbnailSize) ?? AltTabThumbnailSize.medium.rawValue
         self.altTabThumbnailSize = AltTabThumbnailSize(rawValue: savedSize) ?? .medium
@@ -348,16 +371,16 @@ public final class PreferencesManager: ObservableObject {
         isBatchUpdating = true
         self.easyMoveResizeEnabled = true
         self.moveCmd = true
-        self.moveCtrl = true
-        self.moveOpt = false
+        self.moveCtrl = false
+        self.moveOpt = true
         self.moveShift = false
         self.resizeWithRightClick = true
         self.menuBarIconStyle = .monochrome
         
         defaults.set(true, forKey: keyEasyMoveResizeEnabled)
         defaults.set(true, forKey: keyMoveCmd)
-        defaults.set(true, forKey: keyMoveCtrl)
-        defaults.set(false, forKey: keyMoveOpt)
+        defaults.set(false, forKey: keyMoveCtrl)
+        defaults.set(true, forKey: keyMoveOpt)
         defaults.set(false, forKey: keyMoveShift)
         defaults.set(true, forKey: keyResizeWithRightClick)
         defaults.set(MenuBarIconStyle.monochrome.rawValue, forKey: keyMenuBarIconStyle)

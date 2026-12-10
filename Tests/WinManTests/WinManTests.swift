@@ -158,9 +158,12 @@ final class WinManTests: XCTestCase {
         XCTAssertTrue(prefs.hotkeySnapEnabled)
         XCTAssertTrue(prefs.altTabEnabled)
         XCTAssertEqual(prefs.altTabScope, .currentScreen)
+        XCTAssertFalse(prefs.altTabShowThumbnails)
+        XCTAssertFalse(prefs.altTabEnableSearch)
+        XCTAssertFalse(prefs.altTabEnableQuickNumbers)
         XCTAssertTrue(prefs.moveCmd)
-        XCTAssertTrue(prefs.moveCtrl)
-        XCTAssertFalse(prefs.moveOpt)
+        XCTAssertFalse(prefs.moveCtrl)
+        XCTAssertTrue(prefs.moveOpt)
         XCTAssertFalse(prefs.moveShift)
     }
     
