@@ -9,10 +9,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     private var permissionTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
     
-        public func menuNeedsUpdate(_ menu: NSMenu) {
-        if menu == statusItem?.menu {
-            rebuildMenu()
-        }
+    public func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu == statusItem?.menu else { return }
+        // Single pre-display hook: NSMenu also fires menuWillOpen, which used
+        // to trigger a second rebuildMenu() (plus a duplicate browser refresh)
+        // for the same open. Consolidating here means each open does exactly
+        // one refresh and one rebuild.
+        BrowserRouterManager.shared.refreshInstalledBrowsers()
+        rebuildMenu()
     }
     public func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusBar()
@@ -183,11 +187,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         button.imagePosition = .imageOnly
         button.title = ""
         button.toolTip = "WinMan - Window Manager"
-    }
-    
-    public func menuWillOpen(_ menu: NSMenu) {
-        BrowserRouterManager.shared.refreshInstalledBrowsers()
-        rebuildMenu()
     }
     
     private func rebuildMenu() {
@@ -426,7 +425,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         
         // Menu Bar Icon Submenu
         let iconSubmenu = NSMenu()
-        let monoItem = NSMenuItem(title: "Monochrome (macOS Tahoe)", action: #selector(setIconMonochrome), keyEquivalent: "")
+        let monoItem = NSMenuItem(title: "Monochrome", action: #selector(setIconMonochrome), keyEquivalent: "")
         monoItem.target = self
         monoItem.state = (prefs.menuBarIconStyle == .monochrome) ? .on : .off
         iconSubmenu.addItem(monoItem)

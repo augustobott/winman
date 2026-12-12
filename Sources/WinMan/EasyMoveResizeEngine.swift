@@ -8,13 +8,25 @@ public final class EasyMoveResizeEngine {
     
     private var tapManager: EventTapManager?
     
+    private enum DragIntent: Equatable {
+        case move
+        case resize
+    }
+    
     private enum DragMode: Equatable {
         case none
+        /// A drag-initiating mouse-down was swallowed and the window under
+        /// the cursor is being resolved asynchronously.
+        case pending(DragIntent)
         case moving
         case resizing(isRightSide: Bool, isBottomSide: Bool)
     }
     
     private var currentMode: DragMode = .none
+    /// Monotonically increasing token identifying the latest pending drag
+    /// resolution; stale resolutions (superseded mouse-downs or mouse-ups)
+    /// are discarded by comparing against it.
+    private var pendingDragToken: Int = 0
     private var activeWindow: AXWindow?
     private var initialMouseLocation: CGPoint = .zero
     private var initialWindowFrame: CGRect = .zero
@@ -102,29 +114,15 @@ public final class EasyMoveResizeEngine {
         
         switch type {
         case .leftMouseDown:
-            if let window = AXWindow.windowAt(point: mouseLocation), let frame = window.frame {
-                self.activeWindow = window
-                self.initialMouseLocation = mouseLocation
-                self.initialWindowFrame = frame
-                window.saveCurrentForRestore()
-                self.currentMode = .moving
-                return nil // Intercept & swallow event
-            }
-            return Unmanaged.passRetained(event)
+            // Swallow the down event immediately and resolve the window under
+            // the cursor asynchronously (see beginPendingDrag).
+            beginPendingDrag(intent: .move, at: mouseLocation)
+            return nil // Intercept & swallow event
             
         case .rightMouseDown:
             guard prefs.resizeWithRightClick else { break }
-            if let window = AXWindow.windowAt(point: mouseLocation), let frame = window.frame {
-                self.activeWindow = window
-                self.initialMouseLocation = mouseLocation
-                self.initialWindowFrame = frame
-                window.saveCurrentForRestore()
-                let isRight = mouseLocation.x >= frame.midX
-                let isBottom = mouseLocation.y >= frame.midY
-                self.currentMode = .resizing(isRightSide: isRight, isBottomSide: isBottom)
-                return nil // Intercept & swallow event
-            }
-            return Unmanaged.passRetained(event)
+            beginPendingDrag(intent: .resize, at: mouseLocation)
+            return nil // Intercept & swallow event
             
         case .leftMouseDragged:
             let now = Date()
@@ -132,6 +130,10 @@ public final class EasyMoveResizeEngine {
             lastDragUpdate = now
             
             switch currentMode {
+            case .pending:
+                // Window resolution in flight; hold the gesture until it
+                // completes (the event stays swallowed).
+                return nil
             case .moving:
                 if let window = activeWindow {
                     let dx = mouseLocation.x - initialMouseLocation.x
@@ -167,6 +169,10 @@ public final class EasyMoveResizeEngine {
             }
             
         case .rightMouseDragged:
+            if case .pending = currentMode {
+                // Window resolution in flight; hold the gesture (swallowed).
+                return nil
+            }
             let now = Date()
             guard now.timeIntervalSince(lastDragUpdate) >= minDragInterval(at: mouseLocation) else { return nil }
             lastDragUpdate = now
@@ -188,6 +194,53 @@ public final class EasyMoveResizeEngine {
         }
         
         return Unmanaged.passRetained(event)
+    }
+    
+    /// Marks a drag-initiating mouse-down as pending and defers the AX window
+    /// lookup to the next run-loop turn.
+    ///
+    /// The lookup (`AXWindow.windowAt` + `frame`) is heavy Accessibility IPC;
+    /// running it synchronously inside the event-tap callback can exceed the
+    /// tap's ~200 ms budget on apps with large or complex AX trees, which
+    /// makes the system disable the tap. The down event is swallowed right
+    /// away instead; drag events that arrive while resolution is in flight
+    /// are held until it completes. Trade-off: a modifier-click that lands on
+    /// no window is now absorbed rather than passed through.
+    private func beginPendingDrag(intent: DragIntent, at point: CGPoint) {
+        pendingDragToken += 1
+        let token = pendingDragToken
+        currentMode = .pending(intent)
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                self?.finishPendingDragIfNeeded(token: token, intent: intent, at: point)
+            }
+        }
+    }
+    
+    private func finishPendingDragIfNeeded(token: Int, intent: DragIntent, at point: CGPoint) {
+        // A newer mouse-down (token mismatch) or a mouse-up (mode reset) must
+        // win over an earlier, still-pending resolution.
+        guard pendingDragToken == token, currentMode == .pending(intent) else { return }
+        
+        guard let window = AXWindow.windowAt(point: point), let frame = window.frame else {
+            currentMode = .none
+            activeWindow = nil
+            return
+        }
+        
+        activeWindow = window
+        initialMouseLocation = point
+        initialWindowFrame = frame
+        window.saveCurrentForRestore()
+        
+        switch intent {
+        case .move:
+            currentMode = .moving
+        case .resize:
+            let isRight = point.x >= frame.midX
+            let isBottom = point.y >= frame.midY
+            currentMode = .resizing(isRightSide: isRight, isBottomSide: isBottom)
+        }
     }
     
     private func resizeWindow(_ window: AXWindow, mouseLocation: CGPoint, isRight: Bool, isBottom: Bool) {

@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 
 public enum MenuBarIconStyle: String, CaseIterable, Identifiable {
-    case monochrome = "Monochrome (macOS Tahoe)"
+    case monochrome = "Monochrome"
     case color = "Vibrant Color"
     
     public var id: String { rawValue }
