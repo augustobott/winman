@@ -225,6 +225,19 @@ final class WinManTests: XCTestCase {
         let urlOnlyTracking = URL(string: "https://example.com/test?utm_source=newsletter&fbclid=abc")!
         let strippedAll = manager.stripTrackingParameters(from: urlOnlyTracking)
         XCTAssertEqual(strippedAll.query, nil)
+        
+        // utm_* parameters are stripped by prefix, including non-canonical ones
+        let urlCustomUtm = URL(string: "https://example.com/promo?utm_foo=bar&utm_baz=qux&keep=me")!
+        let cleanedCustomUtm = manager.stripTrackingParameters(from: urlCustomUtm)
+        let customComponents = URLComponents(url: cleanedCustomUtm, resolvingAgainstBaseURL: false)!
+        XCTAssertEqual(customComponents.queryItems?.count, 1)
+        XCTAssertEqual(customComponents.queryItems?.first?.name, "keep")
+        
+        // Keys that merely contain "utm" but don't start with "utm_" are not stripped
+        let urlSimilarKeys = URL(string: "https://example.com/x?referral=utm_thing&utm=1&keep=ok")!
+        let cleanedSimilar = manager.stripTrackingParameters(from: urlSimilarKeys)
+        let similarComponents = URLComponents(url: cleanedSimilar, resolvingAgainstBaseURL: false)!
+        XCTAssertEqual(similarComponents.queryItems?.count, 3)
     }
     
     func testURLRoutingRuleMatching() {
