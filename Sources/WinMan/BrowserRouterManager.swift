@@ -9,6 +9,14 @@ public final class BrowserRouterManager: ObservableObject {
     
     @Published public private(set) var installedBrowsers: [InstalledBrowser] = []
     
+    /// Timestamp of the last activation-driven browser refresh. App
+    /// activation fires on every focus change, so the LaunchServices refresh
+    /// is throttled (see handleWorkspaceActivation).
+    private var lastActivationRefresh = Date.distantPast
+    
+    /// Minimum spacing between activation-driven refreshes.
+    private static let activationRefreshInterval: TimeInterval = 5.0
+    
     /// Comprehensive list of bundle identifiers for known web browsers on macOS.
     public static let knownBrowserBundleIds: Set<String> = [
         "com.apple.Safari",
@@ -197,7 +205,22 @@ public final class BrowserRouterManager: ObservableObject {
     }
     
     @objc private func handleWorkspaceActivation() {
-        objectWillChange.send()
+        // App activation fires on every focus change. Previously this sent
+        // objectWillChange unconditionally, invalidating SwiftUI views
+        // app-wide even though nothing had changed. The LaunchServices
+        // refresh is now throttled, and views are only notified when
+        // something actually changed: browser-set changes notify via
+        // @Published (see refreshInstalledBrowsers), and a flipped
+        // default-browser status is diffed here.
+        let now = Date()
+        guard now.timeIntervalSince(lastActivationRefresh) >= Self.activationRefreshInterval else { return }
+        lastActivationRefresh = now
+        
+        let wasDefaultBrowser = isSystemDefaultBrowser
+        refreshInstalledBrowsers()
+        if isSystemDefaultBrowser != wasDefaultBrowser {
+            objectWillChange.send()
+        }
     }
     
     public func refreshInstalledBrowsers() {
@@ -255,7 +278,12 @@ public final class BrowserRouterManager: ObservableObject {
             return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
         }
         
-        self.installedBrowsers = list
+        // Only reassign when the browser set actually changed: @Published
+        // fires objectWillChange on every assignment, even an identical one,
+        // which invalidated SwiftUI views on every refresh.
+        if list.map(\.bundleId) != installedBrowsers.map(\.bundleId) {
+            self.installedBrowsers = list
+        }
         
         // Fall back default browser preference if previously set to an invalid app
         let prefs = PreferencesManager.shared

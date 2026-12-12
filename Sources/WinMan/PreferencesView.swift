@@ -78,7 +78,7 @@ public struct PreferencesView: View {
                     .pickerStyle(.radioGroup)
                     
                     Text(prefs.menuBarIconStyle == .monochrome
-                         ? "Monochrome icon blends into macOS Tahoe / Sequoia menu bar and adapts to Dark & Light mode automatically."
+                         ? "Monochrome icon blends into the macOS menu bar and adapts to Dark & Light mode automatically."
                          : "Displays the vibrant, colorful application icon in the menu bar.")
                         .font(.caption)
                         .foregroundColor(.secondary)

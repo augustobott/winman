@@ -107,7 +107,7 @@ Route web links to specific browsers automatically based on domain patterns, or 
 
 ### 5. Preferences & Menu Bar Integration
 - **Menu Bar Icon**: Custom window-grid icon matching the app branding.
-  - **Monochrome (macOS Tahoe)**: Clean grayscale template icon that dynamically adapts to macOS Light and Dark modes.
+  - **Monochrome**: Clean grayscale template icon that dynamically adapts to macOS Light and Dark modes.
   - **Vibrant Color**: Full-color miniature icon.
   - Switch styles directly from the **Menu Bar Icon** submenu or within **Preferences (`⌘,`)**.
 - **Preferences (`⌘,`)**:
@@ -154,6 +154,11 @@ Window managers on macOS require Accessibility permissions to resize windows, sw
 
 ## Changelog
 
+### v2.1.3
+- **Simplified Icon Style Names**: The menu bar icon options are now simply **Monochrome** and **Vibrant Color**; your chosen style is preserved on upgrade.
+- **Faster Drag Initiation**: Easy-Move-Resize now swallows the drag-initiating click immediately and resolves the window under the cursor asynchronously, keeping heavy Accessibility lookups out of the system event-tap callback (no more tap-timeout hitches on apps with complex window trees).
+- **Leaner Menu & Activation Updates**: The status menu now refreshes and rebuilds exactly once per open (previously twice), and Browser Router only invalidates SwiftUI views when the browser list or default-browser status actually changes.
+
 ### v2.1.2
 - **Easy-Move-Resize Honors Your Configured Modifier**:
   - Drag-to-move and right-click-drag resize now trigger only on the modifier combination you configure in Preferences. Previously `⌘⌥` and `⌃⌥` were hard-coded as always-on fallbacks, silently overriding a custom configuration.
@@ -195,7 +200,7 @@ Window managers on macOS require Accessibility permissions to resize windows, sw
 ### v2.0.2
 - **Transparent Menu Bar Icons**:
   - Eliminated the opaque white/gray background on menu bar icons in both Monochrome and Vibrant Color styles.
-  - Redesigned `Monochrome (macOS Tahoe)` icon with clean window frame outlines and transparent window panes, seamlessly blending into light and dark macOS menu bars.
+  - Redesigned the `Monochrome` icon with clean window frame outlines and transparent window panes, seamlessly blending into light and dark macOS menu bars.
   - Re-exported and programmatically backed `Vibrant Color` menu bar icons with 100% transparent alpha channels (`hasAlpha: true`), completely removing the white square border.
 
 ### v2.0.1
