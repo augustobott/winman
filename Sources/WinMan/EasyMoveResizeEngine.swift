@@ -82,9 +82,11 @@ public final class EasyMoveResizeEngine {
         let prefs = PreferencesManager.shared
         let targetMoveFlags = prefs.moveModifiersMask
         
-        let isMoveMatch = (!targetMoveFlags.isEmpty && currentFlags == targetMoveFlags) ||
-                          (currentFlags == [.maskCommand, .maskAlternate]) ||
-                          (currentFlags == [.maskControl, .maskAlternate])
+        // Rely solely on the user's configured modifier mask; previously ⌘⌥ and ⌃⌥
+        // were also hard-coded here, which silently overrode a custom configuration.
+        // An empty mask (no modifiers selected) intentionally disables drag-to-move/
+        // resize so ordinary clicks are never intercepted.
+        let isMoveMatch = !targetMoveFlags.isEmpty && currentFlags == targetMoveFlags
         
         guard isMoveMatch else {
             if type == .leftMouseDown {

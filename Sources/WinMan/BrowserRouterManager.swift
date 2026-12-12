@@ -276,7 +276,10 @@ public final class BrowserRouterManager: ObservableObject {
         }
         
         let filtered = items.filter { item in
-            !trackingQueryKeys.contains(item.name.lowercased())
+            let name = item.name.lowercased()
+            // Exact-match the known tracking keys, plus any utm_* parameter by
+            // prefix (the README advertises stripping all utm_* tokens).
+            return !(trackingQueryKeys.contains(name) || name.hasPrefix("utm_"))
         }
         
         components.queryItems = filtered.isEmpty ? nil : filtered

@@ -154,6 +154,12 @@ Window managers on macOS require Accessibility permissions to resize windows, sw
 
 ## Changelog
 
+### v2.1.2
+- **Easy-Move-Resize Honors Your Configured Modifier**:
+  - Drag-to-move and right-click-drag resize now trigger only on the modifier combination you configure in Preferences. Previously `⌘⌥` and `⌃⌥` were hard-coded as always-on fallbacks, silently overriding a custom configuration.
+- **Browser Router Strips All `utm_*` Parameters**:
+  - Tracking-parameter cleaning now removes any `utm_*` query parameter (e.g. `utm_foo`), matching the advertised behavior, alongside the previously hard-coded list (`utm_source`, `fbclid`, `gclid`, etc.).
+
 ### v2.1.1
 - **Consistent Defaults Across Install, Reset, and UI**:
   - "Reset Defaults" for Move & Resize now restores the documented default modifier (`⌥ + ⌘`); it previously reset to `⌘ + ⌃`, which did not match a fresh install.
