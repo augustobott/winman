@@ -154,6 +154,9 @@ Window managers on macOS require Accessibility permissions to resize windows, sw
 
 ## Changelog
 
+### v2.1.4
+- **Fixed Ghost Menu Window**: Selecting some items from the menu bar icon could leave an orphaned floating window showing menu text, in front of all other content, until the status icon was clicked again. Menu rebuilds and modal dialogs triggered from menu actions (browser selection, modifier presets, icon style, router toggles, warning prompts, shortcuts guide) are now deferred to the next run-loop turn, so the menu is never mutated while the system is tearing it down.
+
 ### v2.1.3
 - **Simplified Icon Style Names**: The menu bar icon options are now simply **Monochrome** and **Vibrant Color**; your chosen style is preserved on upgrade.
 - **Faster Drag Initiation**: Easy-Move-Resize now swallows the drag-initiating click immediately and resolves the window under the cursor asynchronously, keeping heavy Accessibility lookups out of the system event-tap callback (no more tap-timeout hitches on apps with complex window trees).

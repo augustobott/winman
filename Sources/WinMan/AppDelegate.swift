@@ -126,18 +126,20 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         }.store(in: &cancellables)
         
         prefs.$browserRouterEnabled.dropFirst().sink { [weak self] enabled in
-            self?.rebuildMenu()
+            self?.rebuildMenuDeferred()
             if enabled {
-                BrowserRouterManager.shared.promptDefaultBrowserWarningIfNeeded()
+                DispatchQueue.main.async {
+                    BrowserRouterManager.shared.promptDefaultBrowserWarningIfNeeded()
+                }
             }
         }.store(in: &cancellables)
         
         prefs.$browserRouterDefaultBrowserBundleId.sink { [weak self] _ in
-            self?.rebuildMenu()
+            self?.rebuildMenuDeferred()
         }.store(in: &cancellables)
         
         prefs.$browserRouterBehavior.sink { [weak self] _ in
-            self?.rebuildMenu()
+            self?.rebuildMenuDeferred()
         }.store(in: &cancellables)
         
         // Request Screen Recording permission here — after Accessibility is confirmed granted —
@@ -176,7 +178,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     
     @objc private func handleIconChanged() {
         updateStatusBarIcon()
-        rebuildMenu()
+        // Deferred: this notification fires synchronously from a menu item
+        // action (icon style selection) while the menu is still tearing down.
+        rebuildMenuDeferred()
     }
     
     private func updateStatusBarIcon() {
@@ -187,6 +191,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         button.imagePosition = .imageOnly
         button.title = ""
         button.toolTip = "WinMan - Window Manager"
+    }
+    
+    /// Set while a deferred menu rebuild is queued, so multiple requests
+    /// within the same run-loop turn coalesce into a single rebuild.
+    private var menuRebuildScheduled = false
+    
+    /// Schedules a menu rebuild on the next run-loop turn.
+    ///
+    /// Menu item actions (and the Combine sinks and notifications they fire)
+    /// must never mutate the menu synchronously while AppKit is still
+    /// tearing the menu down after a selection: swapping the item tree
+    /// mid-teardown can leave an orphaned, floating menu window on screen
+    /// that stays in front of all other content until the status item is
+    /// clicked again.
+    private func rebuildMenuDeferred() {
+        guard !menuRebuildScheduled else { return }
+        menuRebuildScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.menuRebuildScheduled = false
+            self.rebuildMenu()
+        }
     }
     
     private func rebuildMenu() {
@@ -495,15 +521,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
     
     @objc private func promptDefaultBrowser() {
-        BrowserRouterManager.shared.promptDefaultBrowserWarning(force: true)
+        // Deferred: a modal alert must not run while AppKit is still tearing
+        // down the menu that dispatched this action.
+        DispatchQueue.main.async {
+            BrowserRouterManager.shared.promptDefaultBrowserWarning(force: true)
+        }
     }
     
     @objc private func toggleBrowserRouter() {
         let newValue = !PreferencesManager.shared.browserRouterEnabled
         PreferencesManager.shared.browserRouterEnabled = newValue
-        rebuildMenu()
+        rebuildMenuDeferred()
         if newValue {
-            BrowserRouterManager.shared.promptDefaultBrowserWarningIfNeeded()
+            // Deferred: a modal alert must not run while AppKit is still
+            // tearing down the menu that dispatched this action.
+            DispatchQueue.main.async {
+                BrowserRouterManager.shared.promptDefaultBrowserWarningIfNeeded()
+            }
         }
     }
     
@@ -547,22 +581,22 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
             prefs.browserRouterDefaultBrowserBundleId = id
             prefs.browserRouterBehavior = BrowserPickerBehavior.openDefault.rawValue
         }
-        rebuildMenu()
+        rebuildMenuDeferred()
     }
     
     @objc private func setPresetCmdCtrl() {
         PreferencesManager.shared.setPreset(cmd: true, ctrl: true, opt: false, shift: false)
-        rebuildMenu()
+        rebuildMenuDeferred()
     }
     
     @objc private func setPresetOptCmd() {
         PreferencesManager.shared.setPreset(cmd: true, ctrl: false, opt: true, shift: false)
-        rebuildMenu()
+        rebuildMenuDeferred()
     }
     
     @objc private func setPresetCtrlOpt() {
         PreferencesManager.shared.setPreset(cmd: false, ctrl: true, opt: true, shift: false)
-        rebuildMenu()
+        rebuildMenuDeferred()
     }
     
     @objc private func setIconMonochrome() {
@@ -574,6 +608,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
     
     @objc private func showShortcutsGuide() {
+        // Deferred: a modal alert must not run while AppKit is still tearing
+        // down the menu that dispatched this action.
+        DispatchQueue.main.async { [weak self] in
+            self?.presentShortcutsGuide()
+        }
+    }
+    
+    private func presentShortcutsGuide() {
         let prefs = PreferencesManager.shared
         let modStr = prefs.displayString
         let alert = NSAlert()
